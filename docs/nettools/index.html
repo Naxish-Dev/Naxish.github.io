@@ -22,7 +22,7 @@
       <div class="logo mono"><span class="logo-bracket">[</span>NET<span class="logo-accent">TOOLS</span><span class="logo-bracket">]</span><span class="cursor blink">_</span></div>
       <p class="tagline mono">// Interactive Network Designer &amp; Learning Suite</p>
     </div>
-    <a href="../index.html" class="back-btn mono">← HOME</a>
+    <a href="../index.html" class="back-btn mono">HOME</a>
   </header>
 
   <nav class="tab-nav" role="tablist" aria-label="Tool selection">
@@ -44,13 +44,13 @@
             <input class="field-input mono" type="text" id="sc-ip" value="192.168.1.100" maxlength="15" spellcheck="false" autocomplete="off" />
           </div>
           <div class="field-group">
-            <label class="field-label mono">CIDR — /<span id="sc-cidr-disp">24</span></label>
+            <label class="field-label mono">CIDR - /<span id="sc-cidr-disp">24</span></label>
             <div class="range-row">
               <input type="range" id="sc-cidr-range" class="cidr-range" min="0" max="32" value="24" />
               <input type="number" id="sc-cidr-num" class="field-input mono cidr-num" min="0" max="32" value="24" />
             </div>
           </div>
-          <div class="or-divider mono">— OR ENTER MASK —</div>
+          <div class="or-divider mono">- OR ENTER MASK -</div>
           <div class="field-group">
             <label class="field-label mono" for="sc-mask">SUBNET MASK</label>
             <input class="field-input mono" type="text" id="sc-mask" value="255.255.255.0" maxlength="15" spellcheck="false" autocomplete="off" />
@@ -78,9 +78,9 @@
           </select>
         </div>
         <div class="vlsm-btns">
-          <button class="tool-btn primary mono" id="vlsm-add-btn">+ ADD ROW</button>
-          <button class="tool-btn accent mono"  id="vlsm-calc-btn">CALCULATE ▶</button>
-          <button class="tool-btn mono"         id="vlsm-reset-btn">↺ RESET</button>
+          <button class="tool-btn primary mono" id="vlsm-add-btn">ADD ROW</button>
+          <button class="tool-btn accent mono"  id="vlsm-calc-btn">CALCULATE</button>
+          <button class="tool-btn mono"         id="vlsm-reset-btn">RESET</button>
         </div>
       </div>
       <div class="vlsm-dept-area">
@@ -123,10 +123,10 @@
           <button class="scenario-btn" data-scenario="journey">PACKET JOURNEY</button>
         </div>
         <div class="pf-ctrl-group">
-          <button class="tool-btn primary mono" id="pf-start">▶ START</button>
-          <button class="tool-btn mono" id="pf-next"  disabled>NEXT →</button>
-          <button class="tool-btn mono" id="pf-auto"  disabled>⚡ AUTO</button>
-          <button class="tool-btn mono" id="pf-reset">↺ RESET</button>
+          <button class="tool-btn primary mono" id="pf-start">START</button>
+          <button class="tool-btn mono" id="pf-next"  disabled>NEXT</button>
+          <button class="tool-btn mono" id="pf-auto"  disabled>AUTO</button>
+          <button class="tool-btn mono" id="pf-reset">RESET</button>
           <span class="mono muted-text" id="pf-counter">STEP 0 / 0</span>
         </div>
       </div>
@@ -140,7 +140,7 @@
           </div>
         </div>
         <div class="pf-packet-panel">
-          <div class="pf-packet-hdr mono">◈ FRAME / PACKET DETAILS</div>
+          <div class="pf-packet-hdr mono">FRAME / PACKET DETAILS</div>
           <div class="pf-packet-fields" id="pf-packet-fields"><span class="mono muted-text">No packet yet</span></div>
         </div>
       </div>
@@ -160,7 +160,7 @@
           <button class="diff-btn active" data-diff="easy">EASY</button>
           <button class="diff-btn" data-diff="medium">MEDIUM</button>
           <button class="diff-btn" data-diff="hard">HARD</button>
-          <button class="tool-btn primary mono" id="ch-start">▶ START</button>
+          <button class="tool-btn primary mono" id="ch-start">START</button>
         </div>
       </div>
       <div class="ch-area" id="ch-area">
