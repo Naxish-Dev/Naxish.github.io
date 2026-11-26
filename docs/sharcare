@@ -1,0 +1,505 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CIDRTOOL</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #e5eaf2; background: #0c111b; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { max-width: 1050px; margin: auto; padding: 40px 20px 60px; }
+    h1 { margin: 0 0 24px; font-size: clamp(2rem, 5vw, 2.8rem); letter-spacing: -.04em; }
+    h2 { margin: 0; font-size: 1.15rem; }
+    p { line-height: 1.55; }
+    .layout { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
+    .card { background: #151d2b; border: 1px solid #2c394d; border-radius: 14px; padding: 22px; }
+    .extract-card { margin-bottom: 18px; }
+    .extract-card textarea { min-height: 160px; }
+    .extract-card .actions { margin-top: 14px; }
+    .expand-section { margin-top: 28px; }
+    .expand-section > h2 { margin-bottom: 14px; }
+    .card-heading { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; margin-bottom: 8px; }
+    .hint { margin: 0 0 14px; color: #aab8ca; font-size: .9rem; }
+    textarea { display: block; width: 100%; min-height: 280px; resize: vertical; padding: 14px; border: 1px solid #3b4a60; border-radius: 8px; background: #0d1522; color: #e5eaf2; font: .9rem/1.6 ui-monospace, Consolas, monospace; }
+    textarea::placeholder { color: #91a2b9; opacity: 1; }
+    textarea:focus, button:focus-visible, input:focus-visible { outline: 3px solid #81b4ff; outline-offset: 2px; }
+    textarea[readonly] { background: #111a28; }
+    .option { display: flex; gap: 10px; align-items: flex-start; margin: 18px 0 5px; font-size: .93rem; font-weight: 650; }
+    .option input { margin-top: 4px; accent-color: #2563eb; }
+    .option-help { margin: 0 0 18px 25px; color: #aab8ca; font-size: .84rem; line-height: 1.5; }
+    .actions { display: flex; flex-wrap: wrap; gap: 9px; }
+    button { border: 1px solid #45566f; border-radius: 8px; padding: 10px 15px; background: #202c3e; color: #e5eaf2; font: inherit; font-size: .9rem; font-weight: 650; cursor: pointer; }
+    button:hover { background: #2b3a50; }
+    button.primary { background: #2563eb; border-color: #2563eb; color: white; }
+    button.primary:hover { background: #1d4ed8; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    .status { min-height: 1.4em; margin: 13px 0 0; font-size: .88rem; line-height: 1.5; color: #b6c4d6; overflow-wrap: anywhere; }
+    .status.error { color: #ff9a94; }
+    .status.warning { color: #ffd080; }
+    .details { color: #aab8ca; font-size: .85rem; margin: 14px 0 0; }
+    @media (max-width: 700px) { main { padding-top: 24px; } .layout { grid-template-columns: 1fr; } textarea { min-height: 200px; } }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>IP to CIDR</h1>
+    <section class="card extract-card" aria-labelledby="extract-heading">
+      <div class="card-heading"><h2 id="extract-heading">Extract IP addresses from text</h2></div>
+      <p class="hint" id="extract-hint">Paste text to replace the IP list below.</p>
+      <textarea id="mixed-text" aria-labelledby="extract-heading" aria-describedby="extract-hint extract-note" spellcheck="false" placeholder="Insert text here"></textarea>
+      <div class="actions">
+        <button class="primary" id="extract" type="button">Extract IPs</button>
+        <button id="clear-text" type="button">Clear text</button>
+      </div>
+      <p id="extract-status" class="status" role="status" aria-live="polite"></p>
+      <p class="details" id="extract-note">Review matches: version numbers may look like IPs. Ports and CIDR prefixes are removed.</p>
+    </section>
+    <div class="layout">
+      <section class="card" aria-labelledby="input-heading">
+        <div class="card-heading"><h2 id="input-heading">IP addresses</h2></div>
+        <p class="hint" id="input-hint">One per line, or separated by spaces, commas or semicolons.</p>
+        <textarea id="addresses" aria-labelledby="input-heading" aria-describedby="input-hint" spellcheck="false" placeholder="192.168.1.1&#10;192.168.1.2&#10;192.168.1.50"></textarea>
+        <label class="option"><input type="checkbox" id="allow-extra" checked> Allow extra addresses to combine consecutive IPs</label>
+        <p class="option-help">Example: .1 and .2 become 192.168.1.0/30, also including .0 and .3.</p>
+        <div class="actions">
+          <button class="primary" id="convert" type="button">Convert to CIDR</button>
+          <button id="clear" type="button">Clear</button>
+        </div>
+        <p id="input-status" class="status" role="status" aria-live="polite"></p>
+      </section>
+      <section class="card" aria-labelledby="output-heading">
+        <div class="card-heading"><h2 id="output-heading">CIDR results</h2></div>
+        <p class="hint">One block per line.</p>
+        <textarea id="results" aria-labelledby="output-heading" readonly spellcheck="false" placeholder="Your results will appear here"></textarea>
+        <p id="summary" class="status" role="status" aria-live="polite"></p>
+        <div class="actions">
+          <button id="copy" type="button" disabled>Copy results</button>
+        </div>
+        <p id="copy-status" class="status" role="status" aria-live="polite"></p>
+      </section>
+    </div>
+    <section class="expand-section" aria-labelledby="expand-heading">
+      <h2 id="expand-heading">CIDR or range to IPs</h2>
+      <div class="layout">
+        <div class="card">
+          <label for="expand-input">CIDRs or ranges</label>
+          <p class="hint" id="expand-hint">One per line. /30 means 4 IPs starting at the given address: 192.168.1.10/30 = .10-.13 (not a subnet).</p>
+          <textarea id="expand-input" aria-describedby="expand-hint" spellcheck="false" placeholder="192.168.1.0/30&#10;192.168.1.1-4&#10;192.168.1.1-192.168.1.9"></textarea>
+          <div class="actions">
+            <button class="primary" id="expand" type="button">List IPs</button>
+            <button id="clear-expand" type="button">Clear</button>
+          </div>
+          <p id="expand-status" class="status" role="status" aria-live="polite"></p>
+        </div>
+        <div class="card">
+          <label for="expanded-results">IP results</label>
+          <p class="hint">Includes every address in the range.</p>
+          <textarea id="expanded-results" readonly spellcheck="false" placeholder="Your IP list will appear here"></textarea>
+          <p id="expanded-summary" class="status" role="status" aria-live="polite"></p>
+          <div class="actions"><button id="copy-expanded" type="button" disabled>Copy results</button></div>
+          <p id="expanded-copy-status" class="status" role="status" aria-live="polite"></p>
+        </div>
+      </div>
+    </section>
+    <section class="expand-section" aria-labelledby="compare-heading">
+      <h2 id="compare-heading">Compare IP lists</h2>
+      <p class="hint" id="compare-hint">IPs, CIDRs or ranges, one per line. CIDRs start at the given IP: 192.168.1.10/30 = .10-.13 (not a subnet). Maximum 100,000 matching IPs.</p>
+      <div class="layout">
+        <div class="card">
+          <label for="compare-a">List A</label>
+          <textarea id="compare-a" aria-describedby="compare-hint" spellcheck="false" placeholder="192.168.1.0/24&#10;10.0.0.1"></textarea>
+        </div>
+        <div class="card">
+          <label for="compare-b">List B</label>
+          <textarea id="compare-b" aria-describedby="compare-hint" spellcheck="false" placeholder="192.168.1.10-20&#10;10.0.0.1"></textarea>
+        </div>
+      </div>
+      <div class="card" style="margin-top: 18px">
+        <div class="actions">
+          <button class="primary" id="compare" type="button">Compare lists</button>
+          <button id="clear-compare" type="button">Clear</button>
+        </div>
+        <p id="compare-status" class="status" role="status" aria-live="polite"></p>
+        <label for="compare-results">Matching IPs</label>
+        <textarea id="compare-results" readonly spellcheck="false" placeholder="Matches will appear here"></textarea>
+        <p id="compare-summary" class="status" role="status" aria-live="polite"></p>
+        <div class="actions"><button id="copy-compare" type="button" disabled>Copy results</button></div>
+        <p id="compare-copy-status" class="status" role="status" aria-live="polite"></p>
+      </div>
+    </section>
+  </main>
+  <script>
+    "use strict";
+
+    const mixedText = document.getElementById("mixed-text");
+    const extractStatus = document.getElementById("extract-status");
+    const input = document.getElementById("addresses");
+    const allowExtra = document.getElementById("allow-extra");
+    const results = document.getElementById("results");
+    const inputStatus = document.getElementById("input-status");
+    const summary = document.getElementById("summary");
+    const copyStatus = document.getElementById("copy-status");
+    const copyButton = document.getElementById("copy");
+    const expandInput = document.getElementById("expand-input");
+    const expandedResults = document.getElementById("expanded-results");
+    const expandStatus = document.getElementById("expand-status");
+    const expandedSummary = document.getElementById("expanded-summary");
+    const expandedCopyStatus = document.getElementById("expanded-copy-status");
+    const copyExpanded = document.getElementById("copy-expanded");
+    const expansionLimit = 100000;
+    const compareA = document.getElementById("compare-a");
+    const compareB = document.getElementById("compare-b");
+    const compareResults = document.getElementById("compare-results");
+    const compareStatus = document.getElementById("compare-status");
+    const compareSummary = document.getElementById("compare-summary");
+    const compareCopyStatus = document.getElementById("compare-copy-status");
+    const copyCompare = document.getElementById("copy-compare");
+
+    function parseAddress(value) {
+      const parts = value.split(".");
+      if (parts.length !== 4 || parts.some(part => !/^\d{1,3}$/.test(part) || Number(part) > 255)) {
+        return null;
+      }
+      return parts.reduce((address, part) => address * 256 + Number(part), 0);
+    }
+
+    function formatAddress(value) {
+      return [24, 16, 8, 0].map(shift => Math.floor(value / 2 ** shift) % 256).join(".");
+    }
+
+    function parseRange(token) {
+      const cidr = token.match(/^([^/]+)\/(\d{1,2})$/);
+      if (cidr) {
+        const address = parseAddress(cidr[1]);
+        const prefix = Number(cidr[2]);
+        if (address === null || prefix > 32) return null;
+        const size = 2 ** (32 - prefix);
+        const end = address + size - 1;
+        if (end > 2 ** 32 - 1) return null;
+        return { start: address, end };
+      }
+      const parts = token.split("-");
+      if (parts.length > 2) return null;
+      const start = parseAddress(parts[0]);
+      if (start === null) return null;
+      if (parts.length === 1) return { start, end: start };
+      let end;
+      if (/^\d{1,3}$/.test(parts[1]) && Number(parts[1]) <= 255) {
+        end = Math.floor(start / 256) * 256 + Number(parts[1]);
+      } else {
+        end = parseAddress(parts[1]);
+      }
+      if (end === null || end < start) return null;
+      return { start, end };
+    }
+
+    function mergeRanges(ranges) {
+      const merged = [];
+      for (const range of ranges.sort((a, b) => a.start - b.start || a.end - b.end)) {
+        const previous = merged[merged.length - 1];
+        if (previous && range.start <= previous.end + 1) {
+          previous.end = Math.max(previous.end, range.end);
+        } else {
+          merged.push({ ...range });
+        }
+      }
+      return merged;
+    }
+
+    function rangeTokens(text) {
+      return text.trim().replace(/\s*-\s*/g, "-").split(/[\s,;]+/);
+    }
+
+    function listAddresses(ranges) {
+      const addresses = [];
+      for (const range of ranges) {
+        for (let address = range.start; address <= range.end; address++) {
+          addresses.push(formatAddress(address));
+        }
+      }
+      return addresses.join("\n");
+    }
+
+    function intersectRanges(left, right) {
+      const matches = [];
+      let i = 0;
+      let j = 0;
+      while (i < left.length && j < right.length) {
+        const start = Math.max(left[i].start, right[j].start);
+        const end = Math.min(left[i].end, right[j].end);
+        if (start <= end) matches.push({ start, end });
+        if (left[i].end < right[j].end) {
+          i++;
+        } else {
+          j++;
+        }
+      }
+      return mergeRanges(matches);
+    }
+
+    function exactBlocks(start, end) {
+      const blocks = [];
+      while (start <= end) {
+        let size = 1;
+        while (size < 2 ** 32 && start % (size * 2) === 0 && size * 2 <= end - start + 1) {
+          size *= 2;
+        }
+        blocks.push({ start, size });
+        start += size;
+      }
+      return blocks;
+    }
+
+    function coveringBlock(start, end) {
+      let size = 1;
+      while (Math.floor(start / size) !== Math.floor(end / size)) {
+        size *= 2;
+      }
+      return { start: Math.floor(start / size) * size, size };
+    }
+
+    function combineBlocks(blocks) {
+      const combined = [];
+      for (const block of blocks.sort((a, b) => a.start - b.start || b.size - a.size)) {
+        let current = block;
+        while (combined.length) {
+          const previous = combined[combined.length - 1];
+          if (current.start + current.size <= previous.start + previous.size) {
+            current = null;
+            break;
+          }
+          if (previous.size === current.size && previous.start + previous.size === current.start &&
+              previous.start % (previous.size * 2) === 0) {
+            combined.pop();
+            current = { start: previous.start, size: previous.size * 2 };
+          } else {
+            break;
+          }
+        }
+        if (current) combined.push(current);
+      }
+      return combined;
+    }
+
+    function toBlocks(addresses, includeExtra) {
+      const blocks = [];
+      let start = addresses[0];
+      let end = start;
+      for (let i = 1; i <= addresses.length; i++) {
+        if (i < addresses.length && addresses[i] === end + 1) {
+          end = addresses[i];
+        } else {
+          blocks.push(...(includeExtra ? [coveringBlock(start, end)] : exactBlocks(start, end)));
+          start = addresses[i];
+          end = start;
+        }
+      }
+      return combineBlocks(blocks);
+    }
+
+    function resetOutput() {
+      results.value = "";
+      summary.textContent = "";
+      summary.className = "status";
+      copyStatus.textContent = "";
+      copyStatus.className = "status";
+      copyButton.disabled = true;
+    }
+
+    function invalidateResults() {
+      resetOutput();
+      inputStatus.textContent = "";
+      inputStatus.className = "status";
+    }
+
+    mixedText.addEventListener("input", () => {
+      extractStatus.textContent = "";
+      extractStatus.className = "status";
+    });
+
+    document.getElementById("extract").addEventListener("click", () => {
+      const text = mixedText.value;
+      const addresses = [];
+      for (const match of text.matchAll(/\d+(?:\.\d+){3}/g)) {
+        const before = text[match.index - 1] || "";
+        const after = text.slice(match.index + match[0].length);
+        if (/[\d.]/.test(before) || /^\.\d/.test(after)) continue;
+        const address = parseAddress(match[0]);
+        if (address !== null) addresses.push(formatAddress(address));
+      }
+      if (!addresses.length) {
+        extractStatus.textContent = text.trim() ? "No valid IPv4 addresses found. The existing IP list was not changed." : "Paste some text to extract IPv4 addresses.";
+        extractStatus.className = "status error";
+        return;
+      }
+      input.value = addresses.join("\n");
+      invalidateResults();
+      extractStatus.textContent = `Extracted ${addresses.length.toLocaleString()} IPv4 ${addresses.length === 1 ? "address" : "addresses"} into the IP addresses field.`;
+      extractStatus.className = "status";
+    });
+
+    document.getElementById("clear-text").addEventListener("click", () => {
+      mixedText.value = "";
+      extractStatus.textContent = "";
+      extractStatus.className = "status";
+      mixedText.focus();
+    });
+
+    input.addEventListener("input", invalidateResults);
+    allowExtra.addEventListener("change", invalidateResults);
+    document.getElementById("convert").addEventListener("click", () => {
+      invalidateResults();
+      const text = input.value.trim();
+      if (!text) {
+        inputStatus.textContent = "Enter at least one IPv4 address.";
+        inputStatus.className = "status error";
+        return;
+      }
+      const tokens = text.split(/[\s,;]+/);
+      const parsed = tokens.map(parseAddress);
+      const invalid = tokens.filter((token, index) => parsed[index] === null);
+      if (invalid.length) {
+        inputStatus.textContent = `Invalid IPv4 ${invalid.length === 1 ? "address" : "addresses"}: ${invalid.slice(0, 10).join(", ")}${invalid.length > 10 ? ` (and ${invalid.length - 10} more)` : ""}. Please correct the input.`;
+        inputStatus.className = "status error";
+        return;
+      }
+      const addresses = [...new Set(parsed)].sort((a, b) => a - b);
+      const blocks = toBlocks(addresses, allowExtra.checked);
+      const covered = blocks.reduce((total, block) => total + block.size, 0);
+      const extra = covered - addresses.length;
+      results.value = blocks.map(block => `${formatAddress(block.start)}/${32 - Math.log2(block.size)}`).join("\n");
+      copyButton.disabled = false;
+      const duplicates = tokens.length - addresses.length;
+      inputStatus.textContent = `${addresses.length.toLocaleString()} unique ${addresses.length === 1 ? "address" : "addresses"}${duplicates ? `; ${duplicates.toLocaleString()} duplicate ${duplicates === 1 ? "entry" : "entries"} removed` : ""}.`;
+      summary.textContent = `${blocks.length.toLocaleString()} CIDR ${blocks.length === 1 ? "block" : "blocks"} covering ${covered.toLocaleString()} ${covered === 1 ? "address" : "addresses"}. ${extra ? `Warning: includes ${extra.toLocaleString()} extra ${extra === 1 ? "address" : "addresses"} not in your list.` : "No extra addresses included."}`;
+      if (extra) summary.className = "status warning";
+    });
+
+    document.getElementById("clear").addEventListener("click", () => {
+      input.value = "";
+      invalidateResults();
+      input.focus();
+    });
+
+    function resetExpansion() {
+      expandedResults.value = "";
+      expandStatus.textContent = "";
+      expandStatus.className = "status";
+      expandedSummary.textContent = "";
+      expandedCopyStatus.textContent = "";
+      expandedCopyStatus.className = "status";
+      copyExpanded.disabled = true;
+    }
+
+    expandInput.addEventListener("input", resetExpansion);
+    document.getElementById("expand").addEventListener("click", () => {
+      resetExpansion();
+      const text = expandInput.value.trim();
+      if (!text) {
+        expandStatus.textContent = "Enter a CIDR or IP range.";
+        expandStatus.className = "status error";
+        return;
+      }
+      const tokens = rangeTokens(text);
+      const ranges = tokens.map(parseRange);
+      const invalid = tokens.filter((token, index) => ranges[index] === null);
+      if (invalid.length) {
+        expandStatus.textContent = `Invalid CIDR or range (including ranges past 255.255.255.255): ${invalid.slice(0, 10).join(", ")}${invalid.length > 10 ? ` (and ${invalid.length - 10} more)` : ""}.`;
+        expandStatus.className = "status error";
+        return;
+      }
+      const merged = mergeRanges(ranges);
+      const count = merged.reduce((total, range) => total + range.end - range.start + 1, 0);
+      if (count > expansionLimit) {
+        expandStatus.textContent = `This contains ${count.toLocaleString()} unique IPs; the limit is ${expansionLimit.toLocaleString()}.`;
+        expandStatus.className = "status error";
+        return;
+      }
+      expandedResults.value = listAddresses(merged);
+      expandedSummary.textContent = `${count.toLocaleString()} unique ${count === 1 ? "IP" : "IPs"}.`;
+      copyExpanded.disabled = false;
+    });
+
+    document.getElementById("clear-expand").addEventListener("click", () => {
+      expandInput.value = "";
+      resetExpansion();
+      expandInput.focus();
+    });
+
+    function resetComparison() {
+      compareResults.value = "";
+      compareStatus.textContent = "";
+      compareStatus.className = "status";
+      compareSummary.textContent = "";
+      compareCopyStatus.textContent = "";
+      compareCopyStatus.className = "status";
+      copyCompare.disabled = true;
+    }
+
+    compareA.addEventListener("input", resetComparison);
+    compareB.addEventListener("input", resetComparison);
+    document.getElementById("compare").addEventListener("click", () => {
+      resetComparison();
+      if (!compareA.value.trim() || !compareB.value.trim()) {
+        compareStatus.textContent = "Enter addresses in both lists.";
+        compareStatus.className = "status error";
+        return;
+      }
+      const lists = [compareA.value, compareB.value].map(text => {
+        const tokens = rangeTokens(text);
+        const ranges = tokens.map(parseRange);
+        return { ranges, invalid: tokens.filter((token, index) => ranges[index] === null) };
+      });
+      const errors = lists.map((list, index) => {
+        if (!list.invalid.length) return "";
+        return `List ${index === 0 ? "A" : "B"}: ${list.invalid.slice(0, 10).join(", ")}${list.invalid.length > 10 ? ` (and ${list.invalid.length - 10} more)` : ""}`;
+      }).filter(Boolean);
+      if (errors.length) {
+        compareStatus.textContent = `Invalid IP, CIDR or range (including ranges past 255.255.255.255). ${errors.join("; ")}.`;
+        compareStatus.className = "status error";
+        return;
+      }
+      const matches = intersectRanges(mergeRanges(lists[0].ranges), mergeRanges(lists[1].ranges));
+      const count = matches.reduce((total, range) => total + range.end - range.start + 1, 0);
+      if (!count) {
+        compareSummary.textContent = "No matching IPs.";
+        return;
+      }
+      if (count > expansionLimit) {
+        compareStatus.textContent = `Found ${count.toLocaleString()} matching IPs; the limit is ${expansionLimit.toLocaleString()}. Narrow the lists to see individual IPs.`;
+        compareStatus.className = "status error";
+        return;
+      }
+      compareResults.value = listAddresses(matches);
+      compareSummary.textContent = `${count.toLocaleString()} matching ${count === 1 ? "IP" : "IPs"}.`;
+      copyCompare.disabled = false;
+    });
+
+    document.getElementById("clear-compare").addEventListener("click", () => {
+      compareA.value = "";
+      compareB.value = "";
+      resetComparison();
+      compareA.focus();
+    });
+
+    async function copyResults(field, status) {
+      try {
+        await navigator.clipboard.writeText(field.value);
+        status.textContent = "Copied to clipboard.";
+        status.className = "status";
+      } catch (error) {
+        field.focus();
+        field.select();
+        status.textContent = "Could not copy automatically. The results are selected; press Ctrl+C to copy them.";
+        status.className = "status error";
+      }
+    }
+
+    copyButton.addEventListener("click", () => copyResults(results, copyStatus));
+    copyExpanded.addEventListener("click", () => copyResults(expandedResults, expandedCopyStatus));
+    copyCompare.addEventListener("click", () => copyResults(compareResults, compareCopyStatus));
+  </script>
+</body>
+</html>
+<!-- TOTALLY NOT VIBE CODED, NO INDICATOR OF ANY AI ACTIVITY -->
