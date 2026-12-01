@@ -168,7 +168,7 @@
       <div class="layout">
         <div class="card">
           <label for="traffic-input">Mixed text</label>
-          <p class="hint" id="traffic-hint">Example: 192.168.1.1 1.32Gbps 3.1Kbps</p>
+          <p class="hint" id="traffic-hint">Each IP starts a new entry. Its first traffic value must follow it, separated by whitespace or punctuation; line breaks are allowed.</p>
           <textarea id="traffic-input" aria-describedby="traffic-hint" spellcheck="false" placeholder="192.168.1.1 1.32Gbps 3.1Kbps 2.1Gbps&#10;Domain@sdald.asd"></textarea>
           <div class="actions">
             <button class="primary" id="extract-traffic" type="button">Extract IP and traffic</button>
@@ -679,18 +679,21 @@
       }
       const entries = [];
       const missingLines = new Set();
-      trafficInput.value.split(/\r?\n/).forEach((line, lineIndex) => {
-        const matches = [...addressMatches(line)];
-        matches.forEach((match, index) => {
-          const end = index + 1 < matches.length ? matches[index + 1].index : line.length;
-          const after = line.slice(match.index + match.length, end);
-          const traffic = after.match(/^[\s,:;=]+(\d+(?:\.\d+)?[ \t]*[kmgtpe]?(?:bps|ps|b\/s))(?=$|[\s,;])/i);
-          if (traffic) {
-            entries.push(`${formatAddress(match.address)} ${traffic[1]}`);
-          } else {
-            missingLines.add(lineIndex + 1);
-          }
-        });
+      const text = trafficInput.value;
+      const matches = [...addressMatches(text)];
+      let lineNumber = 1;
+      let previousIndex = 0;
+      matches.forEach((match, index) => {
+        lineNumber += (text.slice(previousIndex, match.index).match(/\n/g) || []).length;
+        previousIndex = match.index;
+        const end = index + 1 < matches.length ? matches[index + 1].index : text.length;
+        const after = text.slice(match.index + match.length, end);
+        const traffic = after.match(/^[\s,:;=]+(\d+(?:\.\d+)?)(\s*)([kmgtpe]?(?:bps|ps|b\/s))(?=$|[\s,;])/i);
+        if (traffic) {
+          entries.push(`${formatAddress(match.address)} ${traffic[1]}${traffic[2].replace(/[^\t ]/g, " ")}${traffic[3]}`);
+        } else {
+          missingLines.add(lineNumber);
+        }
       });
       if (!entries.length && !missingLines.size) {
         trafficStatus.textContent = "No valid IPv4 addresses found.";
