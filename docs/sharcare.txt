@@ -168,7 +168,7 @@
       <div class="layout">
         <div class="card">
           <label for="traffic-input">Mixed text</label>
-          <p class="hint" id="traffic-hint">Each IP starts a new entry. An optional hostname may appear before the first traffic value; line breaks are allowed.</p>
+          <p class="hint" id="traffic-hint">Each standalone IP starts a new entry. An optional hostname may appear before the first traffic value; IPs within hostnames are ignored and line breaks are allowed.</p>
           <textarea id="traffic-input" aria-describedby="traffic-hint" spellcheck="false" placeholder="192.168.1.1&#10;host-001.example.com&#10;1.32Gbps 3.1Kbps 2.1Gbps"></textarea>
           <div class="actions">
             <button class="primary" id="extract-traffic" type="button">Extract IP and traffic</button>
@@ -680,7 +680,11 @@
       const entries = [];
       const missingLines = new Set();
       const text = trafficInput.value;
-      const matches = [...addressMatches(text)];
+      const matches = [...addressMatches(text)].filter(match => {
+        const before = text[match.index - 1] || "";
+        const after = text.slice(match.index + match.length, match.index + match.length + 2);
+        return !/[a-z0-9_@-]/i.test(before) && !/^(?:[a-z0-9_@-]|\.[a-z0-9_@-])/i.test(after);
+      });
       let lineNumber = 1;
       let previousIndex = 0;
       matches.forEach((match, index) => {
