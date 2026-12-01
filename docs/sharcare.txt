@@ -168,8 +168,8 @@
       <div class="layout">
         <div class="card">
           <label for="traffic-input">Mixed text</label>
-          <p class="hint" id="traffic-hint">Each IP starts a new entry. Its first traffic value must follow it, separated by whitespace or punctuation; line breaks are allowed.</p>
-          <textarea id="traffic-input" aria-describedby="traffic-hint" spellcheck="false" placeholder="192.168.1.1 1.32Gbps 3.1Kbps 2.1Gbps&#10;Domain@sdald.asd"></textarea>
+          <p class="hint" id="traffic-hint">Each IP starts a new entry. An optional hostname may appear before the first traffic value; line breaks are allowed.</p>
+          <textarea id="traffic-input" aria-describedby="traffic-hint" spellcheck="false" placeholder="192.168.1.1&#10;host-001.example.com&#10;1.32Gbps 3.1Kbps 2.1Gbps"></textarea>
           <div class="actions">
             <button class="primary" id="extract-traffic" type="button">Extract IP and traffic</button>
             <button id="clear-traffic" type="button">Clear</button>
@@ -688,7 +688,7 @@
         previousIndex = match.index;
         const end = index + 1 < matches.length ? matches[index + 1].index : text.length;
         const after = text.slice(match.index + match.length, end);
-        const traffic = after.match(/^[\s,:;=]+(\d+(?:\.\d+)?)(\s*)([kmgtpe]?(?:bps|ps|b\/s))(?=$|[\s,;])/i);
+        const traffic = after.match(/^[\s,:;=]+(?:[a-z0-9_@-]+(?:\.[a-z0-9_@-]+)*\.?[\s,:;=]+)??(\d+(?:\.\d+)?)(\s*)([kmgtpe]?(?:bps|ps|b\/s))(?=$|[\s,;])/i);
         if (traffic) {
           entries.push(`${formatAddress(match.address)} ${traffic[1]}${traffic[2].replace(/[^\t ]/g, " ")}${traffic[3]}`);
         } else {
@@ -708,7 +708,7 @@
       }
       if (missingLines.size) {
         const lines = [...missingLines];
-        trafficStatus.textContent = `No traffic value immediately after an IP on ${lines.length === 1 ? "line" : "lines"} ${lines.slice(0, 10).join(", ")}${lines.length > 10 ? ` (and ${lines.length - 10} more)` : ""}.`;
+        trafficStatus.textContent = `No traffic value after an IP and optional hostname on ${lines.length === 1 ? "line" : "lines"} ${lines.slice(0, 10).join(", ")}${lines.length > 10 ? ` (and ${lines.length - 10} more)` : ""}.`;
         trafficStatus.className = "status warning";
       }
     });
