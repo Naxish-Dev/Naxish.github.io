@@ -94,8 +94,8 @@
         <div class="card-heading"><h2 id="input-heading">IP addresses</h2></div>
         <p class="hint" id="input-hint">One per line, or use spaces, commas or semicolons.</p>
         <textarea id="addresses" aria-labelledby="input-heading" aria-describedby="input-hint" spellcheck="false" placeholder="192.168.1.1&#10;192.168.1.2&#10;192.168.1.50"></textarea>
-        <label class="option"><input type="checkbox" id="allow-extra" checked> Allow extra IPs</label>
-        <p class="option-help">.1-.3 becomes 192.168.1.1/30, including .4. Turn off to keep only your IPs.</p>
+        <label class="option"><input type="checkbox" id="allow-extra"> Allow extra IPs</label>
+        <p class="option-help">May include extra IPs to reduce the number of blocks.</p>
         <div class="actions">
           <button class="primary" id="convert" type="button">Convert to CIDR</button>
           <button id="clear" type="button">Clear</button>
@@ -104,7 +104,7 @@
       </section>
       <section class="card" aria-labelledby="output-heading">
         <div class="card-heading"><h2 id="output-heading">CIDR results</h2></div>
-        <p class="hint">The IP is the start, and /30 means 4 IPs. This is not standard subnet CIDR.</p>
+        <p class="hint">The IP is the start; the prefix determines the count. Not standard subnet CIDR.</p>
         <textarea id="results" aria-labelledby="output-heading" readonly spellcheck="false" placeholder="Your results will appear here"></textarea>
         <p id="summary" class="status" role="status" aria-live="polite"></p>
         <div class="actions">
@@ -119,7 +119,7 @@
       <div class="layout">
         <div class="card">
           <label for="expand-input">CIDRs or ranges</label>
-          <p class="hint" id="expand-hint">One per line. 192.168.1.10/30 = .10-.13, not a standard subnet.</p>
+          <p class="hint" id="expand-hint">One per line. CIDRs start at the given IP, not the subnet address.</p>
           <textarea id="expand-input" aria-describedby="expand-hint" spellcheck="false" placeholder="192.168.1.0/30&#10;192.168.1.1-4&#10;192.168.1.1-192.168.1.9"></textarea>
           <div class="actions">
             <button class="primary" id="expand" type="button">List IPs</button>
@@ -139,7 +139,7 @@
     </section>
     <section class="expand-section" id="panel-compare" role="tabpanel" aria-labelledby="tab-compare" hidden>
       <h2 id="compare-heading">Compare IP lists</h2>
-      <p class="hint" id="compare-hint">IPs, CIDRs or ranges, one per line. 192.168.1.10/30 = .10-.13, not a standard subnet. Limit: 100,000 matches.</p>
+      <p class="hint" id="compare-hint">IPs, CIDRs or ranges, one per line. CIDRs start at the given IP, not the subnet address. Limit: 100,000 IPs per result.</p>
       <div class="layout">
         <div class="card">
           <label for="compare-a">List A</label>
@@ -161,6 +161,12 @@
         <p id="compare-summary" class="status" role="status" aria-live="polite"></p>
         <div class="actions"><button id="copy-compare" type="button" disabled>Copy results</button></div>
         <p id="compare-copy-status" class="status" role="status" aria-live="polite"></p>
+        <label for="compare-unmatched">Non-matching IPs</label>
+        <p class="hint">IPs present in only one of the two lists.</p>
+        <textarea id="compare-unmatched" readonly spellcheck="false" placeholder="Non-matches will appear here"></textarea>
+        <p id="compare-unmatched-summary" class="status" role="status" aria-live="polite"></p>
+        <div class="actions"><button id="copy-compare-unmatched" type="button" disabled>Copy non-matches</button></div>
+        <p id="compare-unmatched-copy-status" class="status" role="status" aria-live="polite"></p>
       </div>
     </section>
     <section class="expand-section" id="panel-traffic" role="tabpanel" aria-labelledby="tab-traffic" hidden>
@@ -168,7 +174,7 @@
       <div class="layout">
         <div class="card">
           <label for="traffic-input">Mixed text</label>
-          <p class="hint" id="traffic-hint">Each standalone IP starts a new entry. An optional hostname may appear before the first traffic value; IPs within hostnames are ignored and line breaks are allowed.</p>
+          <p class="hint" id="traffic-hint">Each standalone IP starts an entry. Hostnames and line breaks are allowed; IPs in hostnames are ignored.</p>
           <textarea id="traffic-input" aria-describedby="traffic-hint" spellcheck="false" placeholder="192.168.1.1&#10;host-001.example.com&#10;1.32Gbps 3.1Kbps 2.1Gbps"></textarea>
           <div class="actions">
             <button class="primary" id="extract-traffic" type="button">Extract IP and traffic</button>
@@ -270,6 +276,10 @@
     const compareSummary = document.getElementById("compare-summary");
     const compareCopyStatus = document.getElementById("compare-copy-status");
     const copyCompare = document.getElementById("copy-compare");
+    const compareUnmatched = document.getElementById("compare-unmatched");
+    const compareUnmatchedSummary = document.getElementById("compare-unmatched-summary");
+    const compareUnmatchedCopyStatus = document.getElementById("compare-unmatched-copy-status");
+    const copyCompareUnmatched = document.getElementById("copy-compare-unmatched");
     const trafficInput = document.getElementById("traffic-input");
     const trafficResults = document.getElementById("traffic-results");
     const trafficStatus = document.getElementById("traffic-status");
@@ -436,6 +446,24 @@
         }
       }
       return mergeRanges(matches);
+    }
+
+    // Subtract sorted, merged ranges without expanding them into individual IPs.
+    function subtractRanges(ranges, excluded) {
+      const remaining = [];
+      let i = 0;
+      for (const range of ranges) {
+        let start = range.start;
+        while (i < excluded.length && excluded[i].end < start) i++;
+        while (i < excluded.length && excluded[i].start <= range.end) {
+          if (excluded[i].start > start) remaining.push({ start, end: excluded[i].start - 1 });
+          start = Math.max(start, excluded[i].end + 1);
+          if (start > range.end) break;
+          i++;
+        }
+        if (start <= range.end) remaining.push({ start, end: range.end });
+      }
+      return remaining;
     }
 
     // Group sorted IPs into power-of-two counts.
@@ -608,9 +636,11 @@
     // Clear list comparison results and status.
     function resetComparison() {
       compareResults.value = "";
-      clearStatus(compareStatus, compareCopyStatus);
+      compareUnmatched.value = "";
+      clearStatus(compareStatus, compareCopyStatus, compareUnmatchedSummary, compareUnmatchedCopyStatus);
       compareSummary.textContent = "";
       copyCompare.disabled = true;
+      copyCompareUnmatched.disabled = true;
     }
 
     // Clear old results when either list changes.
@@ -634,20 +664,32 @@
         compareStatus.className = "status error";
         return;
       }
-      const matches = intersectRanges(mergeRanges(lists[0].ranges), mergeRanges(lists[1].ranges));
+      const left = mergeRanges(lists[0].ranges);
+      const right = mergeRanges(lists[1].ranges);
+      const matches = intersectRanges(left, right);
+      const unmatched = subtractRanges(mergeRanges([...left, ...right]), matches);
       const count = matches.reduce((total, range) => total + range.end - range.start + 1, 0);
       if (!count) {
         compareSummary.textContent = "No matching IPs.";
-        return;
-      }
-      if (count > expansionLimit) {
+      } else if (count > expansionLimit) {
         compareStatus.textContent = `Found ${count.toLocaleString()} matching IPs; the limit is ${expansionLimit.toLocaleString()}. Narrow the lists to see individual IPs.`;
         compareStatus.className = "status error";
-        return;
+      } else {
+        compareResults.value = listAddresses(matches);
+        compareSummary.textContent = `${count.toLocaleString()} matching ${count === 1 ? "IP" : "IPs"}.`;
+        copyCompare.disabled = false;
       }
-      compareResults.value = listAddresses(matches);
-      compareSummary.textContent = `${count.toLocaleString()} matching ${count === 1 ? "IP" : "IPs"}.`;
-      copyCompare.disabled = false;
+      const unmatchedCount = unmatched.reduce((total, range) => total + range.end - range.start + 1, 0);
+      if (!unmatchedCount) {
+        compareUnmatchedSummary.textContent = "No non-matching IPs.";
+      } else if (unmatchedCount > expansionLimit) {
+        compareUnmatchedSummary.textContent = `Found ${unmatchedCount.toLocaleString()} non-matching IPs; the limit is ${expansionLimit.toLocaleString()}. Narrow the lists to see individual IPs.`;
+        compareUnmatchedSummary.className = "status error";
+      } else {
+        compareUnmatched.value = listAddresses(unmatched);
+        compareUnmatchedSummary.textContent = `${unmatchedCount.toLocaleString()} non-matching ${unmatchedCount === 1 ? "IP" : "IPs"}.`;
+        copyCompareUnmatched.disabled = false;
+      }
     });
 
     // Clear both lists and their comparison.
@@ -839,6 +881,7 @@
     copyExtract.addEventListener("click", () => copyResults(extractResults, extractCopyStatus));
     copyExpanded.addEventListener("click", () => copyResults(expandedResults, expandedCopyStatus));
     copyCompare.addEventListener("click", () => copyResults(compareResults, compareCopyStatus));
+    copyCompareUnmatched.addEventListener("click", () => copyResults(compareUnmatched, compareUnmatchedCopyStatus));
     copyTraffic.addEventListener("click", () => copyResults(trafficResults, trafficCopyStatus));
     copyFilter.addEventListener("click", () => copyResults(filterResults, filterCopyStatus));
   </script>

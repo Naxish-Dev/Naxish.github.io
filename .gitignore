@@ -75,6 +75,7 @@ config.local.js
 trigger.txt
 *-test.html
 *-Test.html
+wip.html
 
 # Development notes
 Todo.txt
